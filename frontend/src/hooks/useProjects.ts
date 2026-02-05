@@ -1,78 +1,79 @@
 import { useState, useEffect } from 'react';
-import { useProjectStore } from '../store/project';
-import { apiClient } from '../services/api';
+
+interface Project {
+  id: number;
+  name: string;
+  description: string;
+  created_at: string;
+  updated_at: string;
+}
 
 export const useProjects = () => {
-  const { currentProject, setCurrentProject, isLoading, setLoading, setError } = useProjectStore();
-  const [projects, setProjects] = useState<any[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [currentProject, setCurrentProject] = useState<Project | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
 
   const loadProjects = async () => {
-    setLoading(true);
-    setError(null);
+    setIsLoading(true);
     try {
-      const data = await apiClient.getProjects();
-      setProjects(data);
-    } catch (err: any) {
-      setError(err.message || 'Erreur lors du chargement des projets');
+      const mockProjects: Project[] = [
+        {
+          id: 1,
+          name: 'Appartement T3 - Paris',
+          description: 'Installation électrique complète',
+          created_at: '2024-01-15T10:00:00',
+          updated_at: '2024-01-20T14:30:00',
+        },
+        {
+          id: 2,
+          name: 'Maison individuelle - Lyon',
+          description: 'Rénovation chauffage et éclairage',
+          created_at: '2024-01-10T09:00:00',
+          updated_at: '2024-01-18T16:00:00',
+        },
+        {
+          id: 3,
+          name: 'Bureau commercial - Marseille',
+          description: 'Installation éclairage LED',
+          created_at: '2024-01-05T11:00:00',
+          updated_at: '2024-01-12T13:30:00',
+        },
+      ];
+      setProjects(mockProjects);
+    } catch (error) {
+      console.error('Error loading projects:', error);
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
   const loadProject = async (projectId: number) => {
-    setLoading(true);
-    setError(null);
+    setIsLoading(true);
     try {
-      const project = await apiClient.getProject(projectId);
-      setCurrentProject(project);
-      
-      const elements = await apiClient.getProjectElements(projectId);
-      useProjectStore.getState().setElements(elements);
-    } catch (err: any) {
-      setError(err.message || 'Erreur lors du chargement du projet');
+      const mockProject: Project = {
+        id: projectId,
+        name: `Projet #${projectId}`,
+        description: 'Plan électrique résidentiel',
+        created_at: '2024-01-15T10:00:00',
+        updated_at: '2024-01-20T14:30:00',
+      };
+      setCurrentProject(mockProject);
+    } catch (error) {
+      console.error('Error loading project:', error);
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
-  const createProject = async (data: any) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const project = await apiClient.createProject(data);
-      setProjects([...projects, project]);
-      return project;
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Erreur lors de la création du projet');
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const deleteProject = async (projectId: number) => {
-    setLoading(true);
-    try {
-      await apiClient.deleteProject(projectId);
-      setProjects(projects.filter(p => p.id !== projectId));
-      if (currentProject?.id === projectId) {
-        useProjectStore.getState().clearProject();
-      }
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Erreur lors de la suppression du projet');
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    loadProjects();
+  }, []);
 
   return {
     projects,
     currentProject,
     isLoading,
-    loadProjects,
     loadProject,
-    createProject,
-    deleteProject,
+    loadProjects,
   };
 };

@@ -1,12 +1,14 @@
 import axios, { AxiosInstance } from 'axios';
+import { useAuthStore } from '../store/auth';
 
-const API_BASE_URL = 'http://localhost:8000/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
 class ApiClient {
   private client: AxiosInstance;
   private token: string | null = null;
 
   constructor() {
+    this.token = localStorage.getItem('access_token');
     this.client = axios.create({
       baseURL: API_BASE_URL,
       timeout: 30000,
@@ -21,6 +23,17 @@ class ApiClient {
       }
       return config;
     });
+
+    this.client.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (error.response?.status === 401) {
+          this.clearToken();
+          useAuthStore.getState().logout();
+        }
+        return Promise.reject(error);
+      }
+    );
   }
 
   setToken(token: string) {

@@ -7,7 +7,8 @@ class Settings(BaseSettings):
     APP_VERSION: str = "0.1.0"
     DEBUG: bool = True
     
-    DATABASE_URL: str = "postgresql+asyncpg://elecflow:elecflow_pass@localhost:5432/elecflow"
+    # SQLite pour dev sans Docker ; PostgreSQL en prod
+    DATABASE_URL: str = "sqlite+aiosqlite:///./elecflow.db"
     
     REDIS_URL: str = "redis://localhost:6379/0"
     

@@ -7,6 +7,7 @@ from typing import Optional
 from app.core.database import get_db
 from app.models.models import Project
 from app.services.pdf_exporter import PDFExporter
+from app.api.deps import get_current_user_id
 import tempfile
 import os
 
@@ -22,7 +23,7 @@ class ExportRequest(BaseModel):
 async def export_pdf(
     project_id: int,
     export_data: ExportRequest,
-    current_user_id: int = Depends(get_current_user),
+    current_user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(
@@ -63,7 +64,7 @@ async def export_pdf(
 @router.post("/project/{project_id}/excel")
 async def export_excel(
     project_id: int,
-    current_user_id: int = Depends(get_current_user),
+    current_user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
     from app.services.excel_exporter import ExcelExporter
@@ -101,14 +102,3 @@ async def export_excel(
             detail=f"Failed to generate Excel: {str(e)}"
         )
 
-async def get_current_user(token: str) -> int:
-    from app.core.security import decode_access_token
-    try:
-        payload = decode_access_token(token)
-        user_id = int(payload.get("sub"))
-        return user_id
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials"
-        )

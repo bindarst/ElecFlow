@@ -17,20 +17,30 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
   });
   const { login, register, isLoading, error } = useAuth();
 
+  React.useEffect(() => {
+    if (isOpen) {
+      setFormData({ username: '', email: '', password: '', full_name: '' });
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       if (isRegister) {
-        await register(formData);
-        setIsRegister(false);
+        await register({
+          email: formData.email,
+          username: formData.username,
+          password: formData.password,
+          full_name: formData.full_name || undefined,
+        });
       } else {
         await login(formData.username, formData.password);
       }
       onClose();
-    } catch (err) {
-      console.error('Auth error:', err);
+    } catch {
+      /* error affiché via useAuth */
     }
   };
 

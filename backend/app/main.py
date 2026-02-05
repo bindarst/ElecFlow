@@ -2,6 +2,7 @@ from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from contextlib import asynccontextmanager
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 import redis.asyncio as redis
 from app.core.config import settings
@@ -34,7 +35,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-redis_client = redis.from_url(settings.REDIS_URL, encoding="utf-8", decode_responses=True)
+try:
+    redis_client = redis.from_url(settings.REDIS_URL, encoding="utf-8", decode_responses=True)
+except Exception:
+    redis_client = None
 
 security = HTTPBearer()
 
@@ -55,18 +59,25 @@ async def root():
 @app.get("/health")
 async def health_check(db: AsyncSession = Depends(get_db)):
     try:
-        await db.execute("SELECT 1")
-        redis_status = await redis_client.ping()
-        return {
-            "status": "healthy",
-            "database": "connected",
-            "redis": "connected" if redis_status else "disconnected"
-        }
+        await db.execute(text("SELECT 1"))
+        db_status = "connected"
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Health check failed: {str(e)}"
+            detail=f"Database: {str(e)}"
         )
+    redis_status = "disconnected"
+    if redis_client:
+        try:
+            if await redis_client.ping():
+                redis_status = "connected"
+        except Exception:
+            pass
+    return {
+        "status": "healthy",
+        "database": db_status,
+        "redis": redis_status
+    }
 
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
     token = credentials.credentials

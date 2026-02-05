@@ -7,6 +7,7 @@ from datetime import datetime
 from app.core.database import get_db
 from app.core.security import get_password_hash, create_access_token, verify_password
 from app.models.models import User, UserRole
+from app.api.deps import get_current_user_id
 
 router = APIRouter()
 
@@ -96,7 +97,7 @@ async def login(login_data: UserLogin, db: AsyncSession = Depends(get_db)):
     }
 
 @router.get("/me", response_model=UserResponse)
-async def get_current_user(current_user_id: int = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def get_me(current_user_id: int = Depends(get_current_user_id), db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.id == current_user_id))
     user = result.scalar_one_or_none()
     
@@ -112,7 +113,7 @@ async def get_current_user(current_user_id: int = Depends(get_current_user), db:
 async def update_user(
     user_id: int,
     user_data: UserCreate,
-    current_user_id: int = Depends(get_current_user),
+    current_user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
     if current_user_id != user_id:
@@ -143,14 +144,3 @@ async def update_user(
     
     return user
 
-async def get_current_user(token: str) -> int:
-    from app.core.security import decode_access_token
-    try:
-        payload = decode_access_token(token)
-        user_id = int(payload.get("sub"))
-        return user_id
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials"
-        )

@@ -6,6 +6,7 @@ from typing import List, Optional, Dict, Any
 from datetime import datetime
 from app.core.database import get_db
 from app.models.models import ElectricalElement, ElementType
+from app.api.deps import get_current_user_id
 
 router = APIRouter()
 
@@ -81,7 +82,7 @@ class ElementResponse(BaseModel):
 @router.post("/", response_model=ElementResponse, status_code=status.HTTP_201_CREATED)
 async def create_element(
     element_data: ElementCreate,
-    current_user_id: int = Depends(get_current_user),
+    current_user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
     new_element = ElectricalElement(**element_data.model_dump())
@@ -95,7 +96,7 @@ async def create_element(
 @router.get("/project/{project_id}", response_model=List[ElementResponse])
 async def get_project_elements(
     project_id: int,
-    current_user_id: int = Depends(get_current_user),
+    current_user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(
@@ -107,7 +108,7 @@ async def get_project_elements(
 @router.get("/{element_id}", response_model=ElementResponse)
 async def get_element(
     element_id: int,
-    current_user_id: int = Depends(get_current_user),
+    current_user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(
@@ -127,7 +128,7 @@ async def get_element(
 async def update_element(
     element_id: int,
     element_data: ElementUpdate,
-    current_user_id: int = Depends(get_current_user),
+    current_user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(
@@ -153,7 +154,7 @@ async def update_element(
 @router.delete("/{element_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_element(
     element_id: int,
-    current_user_id: int = Depends(get_current_user),
+    current_user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(
@@ -172,14 +173,3 @@ async def delete_element(
     
     return None
 
-async def get_current_user(token: str) -> int:
-    from app.core.security import decode_access_token
-    try:
-        payload = decode_access_token(token)
-        user_id = int(payload.get("sub"))
-        return user_id
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials"
-        )

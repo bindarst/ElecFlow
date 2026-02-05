@@ -2,9 +2,8 @@ from typing import List, Dict, Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.models.models import (
-    Project, ElectricalElement, Circuit, CircuitType, ElementType, Room
+    Project, ElectricalElement, Circuit, CircuitType, ElementType, Room, Regulation
 )
-from app.core.config import Regulation
 
 class RGIEValidator:
     def __init__(self, regulation: Regulation = Regulation.RGIE):
