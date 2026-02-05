@@ -1,57 +1,54 @@
-import { useState } from 'react';
-import { useAuthStore } from '../store/auth';
+import { useState, useEffect } from 'react';
 import { apiClient } from '../services/api';
 
+interface User {
+  id: number;
+  email: string;
+  username: string;
+  full_name?: string;
+}
+
 export const useAuth = () => {
-  const { user, setUser, setToken, logout } = useAuthStore();
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    checkAuth();
+  }, []);
+
+  const checkAuth = async () => {
+    const token = localStorage.getItem('access_token');
+    if (token) {
+      try {
+        const userData = await apiClient.getCurrentUser();
+        setUser(userData);
+        setIsAuthenticated(true);
+      } catch (error) {
+        setIsAuthenticated(false);
+      }
+    }
+    setLoading(false);
+  };
 
   const login = async (username: string, password: string) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const response = await apiClient.login(username, password);
-      setUser(response.user);
-      setToken(response.access_token);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Échec de la connexion');
-      throw err;
-    } finally {
-      setIsLoading(false);
-    }
+    const data = await apiClient.login(username, password);
+    setIsAuthenticated(true);
+    return data;
   };
 
-  const register = async (data: {
-    email: string;
-    username: string;
-    password: string;
-    full_name?: string;
-  }) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      await apiClient.register(data);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Échec de l\'inscription');
-      throw err;
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const logoutUser = () => {
+  const logout = () => {
     apiClient.clearToken();
-    logout();
+    setIsAuthenticated(false);
+    setUser(null);
   };
 
   return {
+    isAuthenticated,
     user,
-    isLoading,
-    error,
-    isAuthenticated: !!user,
+    loading,
     login,
-    register,
-    logout: logoutUser,
+    logout,
+    checkAuth,
   };
 };
