@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: elecflow-db
+    environment:
+      POSTGRES_USER: elecflow
+      POSTGRES_PASSWORD: elecflow_pass
+      POSTGRES_DB: elecflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - elecflow-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: elecflow-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - elecflow-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: elecflow-backend
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://elecflow:elecflow_pass@postgres:5432/elecflow
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: your-secret-key-change-in-production
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - elecflow-network
+    volumes:
+      - ./backend:/app
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: elecflow-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    networks:
+      - elecflow-network
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+networks:
+  elecflow-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

@@ -1,0 +1,26 @@
+[tool.poetry]
+name = "elecflow-backend"
+version = "0.1.0"
+description = "ElecFlow Backend API"
+
+[tool.poetry.dependencies]
+python = "^3.11"
+fastapi = "^0.104.1"
+uvicorn = {extras = ["standard"]}
+
+[tool.poetry.dev-dependencies]
+pytest = "^7.4.3"
+pytest-asyncio = "^0.21.1"
+httpx = "^0.25.2"
+
+[tool.poetry.group.dev.dependencies]
+alembic = "^1.13.0"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "poetry-core.masonry.api"
+
+[tool.pytest.ini]
+testpaths = ["tests"]
+python_files = "app/**/*.py"
+addopts = "-ra -m pytest --asyncio-mode auto --cov=app --cov-report=term-missing"

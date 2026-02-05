@@ -1,0 +1,195 @@
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: elecflow-backend
+  labels:
+    app: elecflow-backend
+    component: backend
+
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: elecflow-backend
+      component: backend
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+    spec:
+      containers:
+      - name: backend
+        image: elecflow/backend:latest
+        ports:
+          - containerPort: 8000
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef: postgres-url
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef: redis-url
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef: app-secret
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 10
+            periodSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    app: elecflow
+    component: postgres
+
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: elecflow
+      component: postgres
+  template:
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15-alpine
+          env:
+            - name: POSTGRES_USER
+              value: elecflow
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: postgres-password
+            - name: POSTGRES_DB
+              value: elecflow
+          ports:
+            - containerPort: 5432
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          volumeMounts:
+            - name: postgres-data
+              persistentVolumeClaim:
+                claimName: postgres-pv-claim
+          livenessProbe:
+            exec:
+              command:
+              - sh
+              - 'pg_isready -U elecflow -d elecflow'
+              timeout: 5s
+              period: 10s
+            failureThreshold: 3
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - 'pg_isready -U elecflow -d elecflow'
+                timeout: 5s
+                period: 10s
+            failureThreshold: 3
+      volumes:
+      - name: postgres-pv
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 10Gi
+          storageClassName: gp2
+      services:
+        postgres:
+          type: NodePort
+          selector:
+            app: elecflow
+            component: postgres
+          clusterIP: None
+          port: 5432
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pv
+  labels:
+    app: elecflow
+    component: postgres
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+    storageClassName: gp2
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-password
+  labels:
+    app: elecflow
+type: Opaque
+stringData:
+  password: "elecflow_pass"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-url
+  labels:
+    app: elecflow
+type: Opaque
+stringData:
+  url: "postgresql+asyncpg://elecflow:elecflow_pass@postgres:5432/elecflow"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: redis-url
+  labels:
+    app: elecflow
+type: Opaque
+stringData:
+  url: "redis://:elecflow-redis:6379/0"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: app-secret
+  labels:
+    app: elecflow-backend
+type: Opaque
+stringData:
+  secret_key: "your-secret-key-change-in-production"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  DATABASE_URL: postgresql+asyncpg://elecflow:elecflow_pass@postgres:5432/elecflow
+  REDIS_URL: redis://elecflow-redis:6379/0
+  SECRET_KEY: your-secret-key-change-in-production

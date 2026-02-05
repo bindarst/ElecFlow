@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: elecflow-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-elecflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-elecflow_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-elecflow}
+      POSTGRES_MULTIPLE_DATABASES: ${POSTGRES_DB:-elecflow},${POSTGRES_DB}_test:${POSTGRES_DB:-elecflow_test}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - elecflow-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready", "-U", "$$POSTGRES_USER", "-d", "$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: elecflow-redis
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - elecflow-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  minio:
+    image: minio/minio:latest
+    container_name: elecflow-minio
+    command: server /data --address ":9000"
+    ports:
+      - "9000:9000"
+      environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - minio_data:/data
+    networks:
+      - elecflow-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+networks:
+  elecflow-network:
+    driver: bridge

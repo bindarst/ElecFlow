@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: Ingress
+metadata:
+  name: elecflow-ingress
+  labels:
+    app: elecflow
+    component: backend
+
+spec:
+  tls:
+  - hosts:
+    - api.elecflow.io
+      secretName: api-tls
+  rules:
+        - host: api.elecflow.io
+          paths:
+            - path: /
+              pathType: Prefix
+              backend:
+                serviceName: backend
+                servicePort: 8000
+  tls:
+                  - hosts:
+                    - api.elecflow.io
+                      secretName: api-tls
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: api-tls
+  labels:
+    app: elecflow
+type: kubernetes.io/tls
+data:
+  tls:
+    - hosts:
+      - api.elecflow.io:
+      secretName: api-tls-cert
+  secretName: api-tls-key
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: api-tls-cert
+labels:
+  app: elecflow
+type: kubernetes.io/tls
+data:
+  tls.crt: |
+    -----BEGIN CERTIFICATE-----
+    ... (votre cert ici) ...
+    -----END CERTIFICATE-----
+  apiVersion: v1
+kind: Secret
+metadata:
+  name: api-tls-key
+  labels:
+    app: elecflow
+type: kubernetes.io/tls
+data:
+  "tls.key": |
+    -----BEGIN PRIVATE KEY-----
+    ... (votre clé privée ici) ...
+    -----END PRIVATE KEY-----
